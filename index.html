@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PaletteForge — Extrator de paletas para pixel art</title>
+<style>
+  :root{
+    --bg:#14101d; --panel:#1e1830; --panel2:#262040; --line:#3a3160;
+    --text:#f2eefc; --muted:#a99ecb; --accent:#ff5c8a; --accent2:#ffd23f;
+    --green:#3ddc97; --blue:#2f6fd0;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; min-height:100vh;}
+  header{max-width:1180px; margin:0 auto; padding:18px 16px 8px; display:flex; gap:14px; align-items:center; flex-wrap:wrap;}
+  header canvas#mascot{width:48px; height:48px; image-rendering:pixelated; border-radius:10px; border:2px solid var(--line); background:#241d3d;}
+  header h1{font-size:28px; letter-spacing:.5px;}
+  header h1 span{color:var(--accent);}
+  header p{width:100%; color:var(--muted); font-size:14px; margin-top:2px;}
+  .actions{display:flex; gap:8px; flex-wrap:wrap; margin-left:auto;}
+  button{font:inherit; font-size:14px; padding:9px 14px; border-radius:9px; border:1px solid var(--line);
+    background:var(--panel2); color:var(--text); cursor:pointer;}
+  button:hover{border-color:var(--accent);}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700;}
+  button.ghost{background:transparent;}
+  button:disabled{opacity:.45; cursor:default;}
+  main{max-width:1180px; margin:0 auto; padding:12px 16px 24px; display:grid; grid-template-columns:380px 1fr; gap:14px; align-items:start;}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px;}
+  .card h2{font-size:16px; margin-bottom:12px;}
+  .drop{border:2px dashed var(--line); border-radius:12px; padding:14px; text-align:center; cursor:pointer; transition:.15s;}
+  .drop:hover,.drop.over{border-color:var(--accent); background:#241d3d;}
+  .drop canvas{max-width:100%; max-height:220px; image-rendering:pixelated; border-radius:8px; background:#241d3d;}
+  .drop .dz-hint{color:var(--muted); font-size:13px; line-height:1.6; margin-top:8px;}
+  .drop .dz-hint b{color:var(--text);}
+  .row{display:flex; gap:10px; align-items:center; margin-top:12px; flex-wrap:wrap;}
+  .row label{font-size:13px; color:var(--muted);}
+  .row input[type=range]{flex:1; min-width:120px; accent-color:var(--accent);}
+  .row select{background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; font-size:14px;}
+  .row .val{font-weight:700; min-width:26px; text-align:center;}
+  .check{display:flex; gap:8px; align-items:center; font-size:13px; color:var(--muted); margin-top:12px; cursor:pointer;}
+  .check input{accent-color:var(--accent); width:16px; height:16px;}
+  .statusbar{margin-top:14px; font-size:13px; color:var(--muted); line-height:1.6;}
+  .statusbar b{color:var(--text);}
+  .presets{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:4px;}
+  .preset{padding:8px; text-align:left;}
+  .preset .strip{display:flex; height:18px; border-radius:5px; overflow:hidden; margin-bottom:6px;}
+  .preset .strip i{flex:1; display:block;}
+  .preset .pname{font-size:12px; font-weight:700;}
+  .preset.active{border-color:var(--accent2); box-shadow:0 0 0 2px var(--accent2);}
+  .palette{display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:10px;}
+  .swatch{border:2px solid var(--line); border-radius:10px; overflow:hidden; padding:0; background:var(--panel2); text-align:left;}
+  .swatch .chip{height:64px;}
+  .swatch .hex{display:block; padding:7px 9px; font-size:13px; font-weight:700; font-family:ui-monospace,Menlo,Consolas,monospace;}
+  .swatch .pct{display:block; padding:0 9px 7px; font-size:11px; color:var(--muted);}
+  .swatch.sel{border-color:var(--accent2); box-shadow:0 0 0 2px var(--accent2);}
+  .detail{margin-top:16px; border-top:1px solid var(--line); padding-top:14px; display:none;}
+  .detail.show{display:block;}
+  .detail .d-top{display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap;}
+  .detail .d-chip{width:84px; height:84px; border-radius:12px; border:2px solid var(--line); flex:none;}
+  .detail .d-info{font-size:14px; line-height:1.9;}
+  .detail .d-info b{font-family:ui-monospace,Menlo,Consolas,monospace;}
+  .detail .d-info button{padding:5px 10px; font-size:12px; margin-left:6px;}
+  .shades{display:flex; gap:6px; margin-top:10px;}
+  .shades button{flex:1; height:44px; border-radius:8px; border:1px solid var(--line); padding:0; font-size:11px; font-family:ui-monospace,Menlo,Consolas,monospace; text-shadow:0 1px 2px rgba(0,0,0,.6);}
+  .contrast{margin-top:12px; font-size:13px; color:var(--muted); display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+  .contrast .aa{font-size:20px; font-weight:800; padding:6px 14px; border-radius:8px;}
+  .exports{display:flex; gap:8px; flex-wrap:wrap; margin-top:16px;}
+  .hint{font-size:12px; color:var(--muted); line-height:1.6; margin-top:12px;}
+  .hint kbd{background:var(--panel2); border:1px solid var(--line); border-radius:5px; padding:1px 6px; font-size:11px; color:var(--text); font-family:inherit;}
+  #toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px); background:var(--green); color:#062b1a;
+    font-weight:700; font-size:14px; padding:10px 18px; border-radius:999px; opacity:0; pointer-events:none; transition:.2s; z-index:50;}
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  footer{max-width:1180px; margin:0 auto 24px; text-align:center; color:var(--muted); font-size:12px; padding:0 16px; line-height:1.7;}
+  footer b{color:var(--accent);}
+  @media (max-width:900px){
+    main{grid-template-columns:1fr;}
+    header h1{font-size:22px;}
+    .presets{grid-template-columns:repeat(2,1fr);}
+  }
+</style>
+</head>
+<body>
+<header>
+  <canvas id="mascot" width="16" height="16" title="Lia"></canvas>
+  <h1>Palette<span>Forge</span></h1>
+  <div class="actions">
+    <button id="btnExample" class="ghost" title="Voltar ao exemplo da Lia">✨ Exemplo: Lia</button>
+    <button id="btnImport" class="ghost" title="Abrir uma imagem do computador">📥 Importar imagem</button>
+    <input type="file" id="fileInput" accept="image/*" hidden>
+  </div>
+  <p>Suba qualquer imagem e extraia a paleta de cores dela — perfeita para pegar as cores exatas das suas folhas de sprites e reusar em qualquer desenho.</p>
+</header>
+
+<main>
+  <!-- Imagem + controles -->
+  <section class="card">
+    <h2>🖼️ Imagem</h2>
+    <div class="drop" id="drop" tabindex="0" title="Clique para escolher, arraste uma imagem ou cole com Ctrl+V">
+      <canvas id="preview" width="16" height="16"></canvas>
+      <p class="dz-hint"><b>Clique, arraste ou cole (Ctrl+V)</b><br>uma imagem aqui para extrair a paleta dela</p>
+    </div>
+    <div class="row">
+      <label for="count">Cores:</label>
+      <input type="range" id="count" min="4" max="32" value="12" step="1">
+      <span class="val" id="countVal">12</span>
+    </div>
+    <div class="row">
+      <label for="sort">Ordenar por:</label>
+      <select id="sort">
+        <option value="freq">Frequência (mais usada primeiro)</option>
+        <option value="hue">Matiz</option>
+        <option value="light">Luminosidade</option>
+      </select>
+    </div>
+    <label class="check"><input type="checkbox" id="ignoreWhite" checked> Ignorar fundo branco (ideal para folhas de sprites)</label>
+    <p class="statusbar" id="status">Carregando exemplo da Lia…</p>
+    <h2 style="margin-top:18px;">🎨 Presets de Elarien</h2>
+    <div class="presets" id="presets"></div>
+    <p class="hint">Dica: arraste uma folha de sprites da Lia aqui e a paleta sai com as cores exatas dela — depois é só clicar numa cor para copiar o hex e colar no PixelForge.</p>
+  </section>
+
+  <!-- Paleta -->
+  <section class="card">
+    <h2>🎨 Paleta extraída</h2>
+    <div class="palette" id="palette"></div>
+
+    <div class="detail" id="detail">
+      <div class="d-top">
+        <div class="d-chip" id="dChip"></div>
+        <div class="d-info" id="dInfo"></div>
+      </div>
+      <div class="shades" id="shades"></div>
+      <div class="contrast" id="contrast"></div>
+    </div>
+
+    <div class="exports">
+      <button id="btnJson" class="primary">⬇️ JSON</button>
+      <button id="btnCss">⬇️ Variáveis CSS</button>
+      <button id="btnPal">⬇️ .pal (JASC)</button>
+      <button id="btnPng">⬇️ Tira PNG</button>
+      <button id="btnCopyAll" class="ghost">📋 Copiar todos os hex</button>
+    </div>
+    <p class="hint">Clique numa cor para ver os detalhes e copiar o hex. <kbd>Ctrl+V</kbd> cola uma imagem direto da área de transferência.</p>
+  </section>
+</main>
+
+<footer>Feito com <b>♥</b> no PaletteForge — tudo acontece no seu navegador, nenhuma imagem é enviada para servidor nenhum.</footer>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ============================== Lia (mesma arte do PixelForge) ============================== */
+const LIA_COLORS = {
+  H: "#99293f", // cabelo da Lia
+  S: "#eaa886", // pele
+  E: "#2f6fd0", // olhos azuis
+  B: "#23232b", // vestido
+  W: "#f5f5f5", // meias
+};
+const LIA_MAP = [
+  "....HHHHHHHH....",
+  "...HHHHHHHHHH...",
+  "..HHHHHHHHHHHH..",
+  "..HHSSSSSSSSHH..",
+  "..HSSSSSSSSSSH..",
+  "..HSSESSSSESSH..",
+  "..HSSSSSSSSSSH..",
+  "...SSSSSSSSSS...",
+  "...SSSSSSSSSS...",
+  "....HHHHHHHH....",
+  "...HHHHHHHHHH...",
+  "..HHHHBBBBHHHH..",
+  "..HHHBBBBBBHHH..",
+  "..HHBBBBBBBBHH..",
+  "...BBBBBBBBBB...",
+  "...WW......WW...",
+];
+const PRESETS = {
+  "Lia": ["#99293f","#eaa886","#edd8c3","#2f6fd0","#23232b","#f5f5f5","#332137","#815667"],
+  "Pôr do Sol": ["#ff9f1c","#ff5c8a","#ff7b54","#c04a5e","#ffd23f","#99293f","#7c2d4e","#2b1a2e"],
+  "Floresta": ["#2e9e5b","#3ddc97","#1d5c3f","#8fce6e","#6b4226","#a8d5a2","#123524","#d9e8c3"],
+  "Templo": ["#ffd23f","#e8b84b","#c9a227","#b8933f","#f5f5f5","#8d99ae","#5a5a6e","#3d3d5c"],
+};
+
+/* ============================== Utilidades de cor ============================== */
+const $ = (s) => document.querySelector(s);
+function hexToRgb(hex){
+  const n = parseInt(hex.slice(1), 16);
+  return { r:(n>>16)&255, g:(n>>8)&255, b:n&255 };
+}
+function rgbToHex(r,g,b){
+  return "#" + [r,g,b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2,"0")).join("");
+}
+function rgbToHsl(r,g,b){
+  r/=255; g/=255; b/=255;
+  const max=Math.max(r,g,b), min=Math.min(r,g,b), l=(max+min)/2;
+  if(max===min) return { h:0, s:0, l:Math.round(l*100) };
+  const d=max-min, s=l>0.5 ? d/(2-max-min) : d/(max+min);
+  let h;
+  if(max===r) h=(g-b)/d + (g<b?6:0);
+  else if(max===g) h=(b-r)/d + 2;
+  else h=(r-g)/d + 4;
+  return { h:Math.round(h*60), s:Math.round(s*100), l:Math.round(l*100) };
+}
+function luminance(r,g,b){
+  const f = (c) => { c/=255; return c<=0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); };
+  return 0.2126*f(r) + 0.7152*f(g) + 0.0722*f(b);
+}
+function contrastRatio(c1, c2){
+  const l1=luminance(c1.r, c1.g, c1.b), l2=luminance(c2.r, c2.g, c2.b);
+  const [hi, lo] = l1>l2 ? [l1,l2] : [l2,l1];
+  return ((hi+0.05)/(lo+0.05));
+}
+function mix(hex, target, amt){ // amt 0..1 em direção a target ("#ffffff" ou "#000000")
+  const a=hexToRgb(hex), b=hexToRgb(target);
+  return rgbToHex(a.r+(b.r-a.r)*amt, a.g+(b.g-a.g)*amt, a.b+(b.b-a.b)*amt);
+}
+function toast(msg){
+  const t=$("#toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"), 1800);
+}
+function downloadBlob(blob, name){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+async function copyText(text, msg){
+  try{ await navigator.clipboard.writeText(text); }
+  catch(e){
+    const ta=document.createElement("textarea");
+    ta.value=text; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); ta.remove();
+  }
+  toast(msg || ("Copiado: " + text));
+}
+
+/* ============================== Estado ============================== */
+let currentPalette = []; // [{hex, r, g, b, freq}]
+let currentSource = "Exemplo: Lia";
+let currentCount = 12;
+let selectedHex = null;
+
+const preview = $("#preview");
+const pctx = preview.getContext("2d");
+
+/* Desenha a Lia 16x16 num canvas e devolve o canvas */
+function liaCanvas(){
+  const c=document.createElement("canvas"); c.width=16; c.height=16;
+  const x=c.getContext("2d");
+  LIA_MAP.forEach((row,y)=>{
+    for(let px=0; px<16; px++){
+      const col=LIA_COLORS[row[px]];
+      if(col){ x.fillStyle=col; x.fillRect(px,y,1,1); }
+    }
+  });
+  return c;
+}
+function drawMascot(){
+  const m=$("#mascot"), mx=m.getContext("2d");
+  mx.imageSmoothingEnabled=false;
+  mx.drawImage(liaCanvas(), 0, 0);
+}
+
+/* ============================== Extração: corte mediano ============================== */
+function extractPalette(sourceCanvas, count, ignoreWhite){
+  const MAX = 240;
+  const scale = Math.min(1, MAX / Math.max(sourceCanvas.width, sourceCanvas.height));
+  const w = Math.max(1, Math.round(sourceCanvas.width*scale));
+  const h = Math.max(1, Math.round(sourceCanvas.height*scale));
+  const c = document.createElement("canvas"); c.width=w; c.height=h;
+  const x = c.getContext("2d", { willReadFrequently:true });
+  x.imageSmoothingEnabled = true;
+  x.drawImage(sourceCanvas, 0, 0, w, h);
+  const data = x.getImageData(0, 0, w, h).data;
+  const pixels = [];
+  const stride = Math.max(1, Math.floor((w*h) / 50000));
+  for(let i=0; i<data.length; i+=4*stride){
+    const r=data[i], g=data[i+1], b=data[i+2], a=data[i+3];
+    if(a < 128) continue;
+    if(ignoreWhite && r>=250 && g>=250 && b>=250) continue;
+    pixels.push([r,g,b]);
+  }
+  if(!pixels.length) return { colors:[], sampled:0 };
+  // Pixel art tem poucas cores exatas: se cabem no pedido, devolve elas sem misturar.
+  const exact = new Map();
+  for(const p of pixels){
+    const k=(p[0]<<16)|(p[1]<<8)|p[2];
+    exact.set(k, (exact.get(k)||0)+1);
+  }
+  if(exact.size <= count){
+    const colors=[...exact.entries()].map(([k, freq])=>{
+      const r=(k>>16)&255, g=(k>>8)&255, b=k&255;
+      return { hex:rgbToHex(r,g,b), r, g, b, freq };
+    });
+    const total=pixels.length;
+    colors.forEach(c=>c.pct=c.freq/total*100);
+    return { colors, sampled:pixels.length };
+  }
+  // Corte mediano (fotos e imagens com muitas cores)
+  let boxes=[pixels];
+  const range = (box, ch) => {
+    let mn=255, mx=0;
+    for(const p of box){ if(p[ch]<mn) mn=p[ch]; if(p[ch]>mx) mx=p[ch]; }
+    return mx-mn;
+  };
+  while(boxes.length < count){
+    let bi=-1, best=0;
+    boxes.forEach((box,i)=>{
+      if(box.length<2) return;
+      const r=Math.max(range(box,0), range(box,1), range(box,2));
+      if(r>best){ best=r; bi=i; } // só divide caixas com cores diferentes dentro
+    });
+    if(bi<0) break; // todas as caixas já têm uma cor só: não há o que dividir
+    const box=boxes[bi];
+    let ch=0, br=-1;
+    for(let k=0;k<3;k++){ const r=range(box,k); if(r>br){ br=r; ch=k; } }
+    box.sort((a,b)=>a[ch]-b[ch]);
+    const mid=Math.floor(box.length/2);
+    boxes.splice(bi, 1, box.slice(0,mid), box.slice(mid));
+  }
+  const colors = boxes.map(box=>{
+    let r=0,g=0,b=0;
+    for(const p of box){ r+=p[0]; g+=p[1]; b+=p[2]; }
+    const n=box.length||1;
+    r=Math.round(r/n); g=Math.round(g/n); b=Math.round(b/n);
+    return { hex:rgbToHex(r,g,b), r, g, b, freq:box.length };
+  });
+  const total = colors.reduce((s,c)=>s+c.freq,0) || 1;
+  colors.forEach(c=>c.pct = c.freq/total*100);
+  return { colors, sampled:pixels.length };
+}
+
+function sortPalette(colors, mode){
+  const arr=[...colors];
+  if(mode==="hue") arr.sort((a,b)=>rgbToHsl(a.r,a.g,a.b).h - rgbToHsl(b.r,b.g,b.b).h);
+  else if(mode==="light") arr.sort((a,b)=>rgbToHsl(b.r,b.g,b.b).l - rgbToHsl(a.r,a.g,a.b).l);
+  else arr.sort((a,b)=>b.freq - a.freq);
+  return arr;
+}
+
+/* ============================== Renderização ============================== */
+function renderPalette(){
+  const mode=$("#sort").value;
+  const colors=sortPalette(currentPalette, mode);
+  const box=$("#palette"); box.innerHTML="";
+  const isPreset = currentSource.startsWith("Preset:");
+  colors.forEach(c=>{
+    const btn=document.createElement("button");
+    btn.className="swatch" + (c.hex===selectedHex ? " sel" : "");
+    const sub = isPreset ? `${c.pct.toFixed(1)}%` : `${c.pct.toFixed(1)}% · ${c.freq}px`;
+    btn.innerHTML=`<span class="chip" style="background:${c.hex};display:block"></span>
+      <span class="hex">${c.hex}</span><span class="pct">${sub}</span>`;
+    btn.title="Clique para copiar " + c.hex;
+    btn.addEventListener("click", ()=>{ selectColor(c.hex); copyText(c.hex); });
+    box.appendChild(btn);
+  });
+  if(!colors.length){
+    box.innerHTML=`<p style="color:var(--muted);font-size:14px">Nenhuma cor encontrada — tente desmarcar “Ignorar fundo branco” ou subir outra imagem.</p>`;
+  }
+  renderDetail();
+}
+
+function selectColor(hex){
+  selectedHex=hex;
+  document.querySelectorAll(".swatch").forEach(el=>{
+    el.classList.toggle("sel", el.querySelector(".hex").textContent===hex);
+  });
+  renderDetail();
+}
+
+function renderDetail(){
+  const d=$("#detail");
+  const c=currentPalette.find(x=>x.hex===selectedHex);
+  if(!c){ d.classList.remove("show"); return; }
+  d.classList.add("show");
+  $("#dChip").style.background=c.hex;
+  const hsl=rgbToHsl(c.r,c.g,c.b);
+  $("#dInfo").innerHTML=`
+    <b>${c.hex}</b> <button data-copy="${c.hex}">📋 Copiar hex</button><br>
+    RGB <b>${c.r}, ${c.g}, ${c.b}</b> <button data-copy="rgb(${c.r}, ${c.g}, ${c.b})">📋 Copiar RGB</button><br>
+    HSL <b>${hsl.h}°, ${hsl.s}%, ${hsl.l}%</b> <button data-copy="hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)">📋 Copiar HSL</button><br>
+    <span style="color:var(--muted);font-size:13px">${currentSource.startsWith("Preset:") ? "preset · 1 de " + currentPalette.length + " cores" : c.pct.toFixed(1) + "% dos pixels · " + c.freq + "px amostrados"}</span>`;
+  $("#dInfo").querySelectorAll("[data-copy]").forEach(b=>{
+    b.addEventListener("click", ()=>copyText(b.dataset.copy));
+  });
+  const shades=$("#shades"); shades.innerHTML="";
+  [ ["+60%", mix(c.hex,"#ffffff",.6)], ["+30%", mix(c.hex,"#ffffff",.3)],
+    ["base", c.hex], ["−30%", mix(c.hex,"#000000",.3)], ["−60%", mix(c.hex,"#000000",.6)] ]
+    .forEach(([label, hex])=>{
+      const b=document.createElement("button");
+      b.style.background=hex; b.style.color="#fff"; b.textContent=label;
+      b.title="Copiar " + hex;
+      b.addEventListener("click", ()=>copyText(hex));
+      shades.appendChild(b);
+    });
+  const cw=contrastRatio(c, {r:255,g:255,b:255}), cb=contrastRatio(c, {r:0,g:0,b:0});
+  $("#contrast").innerHTML=`
+    Contraste: <b style="color:var(--text)">branco ${cw.toFixed(2)}:1</b> · <b style="color:var(--text)">preto ${cb.toFixed(2)}:1</b>
+    <span class="aa" style="background:${c.hex};color:${cw>cb?"#fff":"#000"}">Aa</span>
+    <span>melhor texto: <b style="color:var(--text)">${cw>cb?"branco":"preto"}</b></span>`;
+}
+
+function applyExtraction(sourceCanvas, sourceName){
+  const count=parseInt($("#count").value, 10);
+  const ignoreWhite=$("#ignoreWhite").checked;
+  const { colors, sampled } = extractPalette(sourceCanvas, count, ignoreWhite);
+  currentPalette=colors;
+  currentSource=sourceName;
+  selectedHex = colors.length ? colors[0].hex : null;
+  // prévia
+  preview.width=sourceCanvas.width; preview.height=sourceCanvas.height;
+  pctx.imageSmoothingEnabled=false;
+  pctx.clearRect(0,0,preview.width,preview.height);
+  pctx.drawImage(sourceCanvas, 0, 0);
+  $("#status").innerHTML=`<b>${colors.length} cores</b> · ${sampled.toLocaleString("pt-BR")} pixels amostrados · fonte: <b>${sourceName}</b>`;
+  document.querySelectorAll(".preset").forEach(p=>p.classList.remove("active"));
+  renderPalette();
+}
+
+function loadExample(){
+  const c=liaCanvas();
+  applyExtraction(c, "Exemplo: Lia (sprite 16×16)");
+}
+
+function loadPreset(name){
+  const hexes=PRESETS[name];
+  currentPalette=hexes.map(h=>{ const {r,g,b}=hexToRgb(h); return { hex:h, r, g, b, freq:1, pct:100/hexes.length }; });
+  currentSource="Preset: " + name;
+  selectedHex=currentPalette[0].hex;
+  $("#status").innerHTML=`<b>${hexes.length} cores</b> · preset <b>${name}</b> — clique numa cor para copiar`;
+  document.querySelectorAll(".preset").forEach(p=>p.classList.toggle("active", p.dataset.name===name));
+  renderPalette();
+}
+
+/* ============================== Presets na tela ============================== */
+(function buildPresets(){
+  const wrap=$("#presets");
+  Object.entries(PRESETS).forEach(([name, hexes])=>{
+    const b=document.createElement("button");
+    b.className="preset"; b.dataset.name=name;
+    b.innerHTML=`<span class="strip">${hexes.map(h=>`<i style="background:${h}"></i>`).join("")}</span><span class="pname">${name}</span>`;
+    b.addEventListener("click", ()=>loadPreset(name));
+    wrap.appendChild(b);
+  });
+})();
+
+/* ============================== Importar imagem ============================== */
+function loadImageFile(file){
+  if(!file || !file.type.startsWith("image/")){ toast("Isso não parece uma imagem 😅"); return; }
+  const img=new Image();
+  img.onload=()=>{
+    const c=document.createElement("canvas");
+    c.width=img.naturalWidth; c.height=img.naturalHeight;
+    c.getContext("2d").drawImage(img, 0, 0);
+    applyExtraction(c, file.name);
+    toast("Paleta extraída de " + file.name + " 🎨");
+  };
+  img.onerror=()=>toast("Não consegui abrir essa imagem 😕");
+  img.src=URL.createObjectURL(file);
+}
+$("#btnImport").addEventListener("click", ()=>$("#fileInput").click());
+$("#fileInput").addEventListener("change", (e)=>loadImageFile(e.target.files[0]));
+const drop=$("#drop");
+drop.addEventListener("click", ()=>$("#fileInput").click());
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev, (e)=>{ e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev, (e)=>{ e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e)=>loadImageFile(e.dataTransfer.files[0]));
+document.addEventListener("paste", (e)=>{
+  const item=[...e.clipboardData.items].find(i=>i.type.startsWith("image/"));
+  if(item) loadImageFile(item.getAsFile());
+});
+$("#btnExample").addEventListener("click", loadExample);
+
+/* ============================== Controles ============================== */
+$("#count").addEventListener("input", (e)=>{
+  $("#countVal").textContent=e.target.value;
+  currentCount=parseInt(e.target.value, 10);
+  localStorage.setItem("paletteforge_count", currentCount);
+});
+$("#count").addEventListener("change", ()=>{
+  if(currentSource.startsWith("Exemplo") || currentSource.includes("sprite") || /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(currentSource)){
+    // re-extrai da prévia atual
+    const c=document.createElement("canvas");
+    c.width=preview.width; c.height=preview.height;
+    c.getContext("2d").drawImage(preview, 0, 0);
+    applyExtraction(c, currentSource);
+  } else renderPalette();
+});
+$("#sort").addEventListener("change", renderPalette);
+$("#ignoreWhite").addEventListener("change", ()=>{
+  const c=document.createElement("canvas");
+  c.width=preview.width; c.height=preview.height;
+  c.getContext("2d").drawImage(preview, 0, 0);
+  applyExtraction(c, currentSource);
+});
+
+/* ============================== Exportações ============================== */
+function exportName(ext){ return "paletteforge-paleta." + ext; }
+$("#btnJson").addEventListener("click", ()=>{
+  const data={ nome:currentSource, cores:currentPalette.map(c=>{
+    const hsl=rgbToHsl(c.r,c.g,c.b);
+    return { hex:c.hex, rgb:[c.r,c.g,c.b], hsl:[hsl.h,hsl.s,hsl.l], porcentagem:+c.pct.toFixed(1) };
+  })};
+  downloadBlob(new Blob([JSON.stringify(data,null,2)], {type:"application/json"}), exportName("json"));
+  toast("JSON baixado ✓");
+});
+$("#btnCss").addEventListener("click", ()=>{
+  const css=":root {\n" + currentPalette.map((c,i)=>`  --cor-${i+1}: ${c.hex};`).join("\n") + "\n}\n";
+  downloadBlob(new Blob([css], {type:"text/css"}), exportName("css"));
+  toast("CSS baixado ✓");
+});
+$("#btnPal").addEventListener("click", ()=>{
+  const lines=["JASC-PAL","0100", String(currentPalette.length)];
+  currentPalette.forEach(c=>lines.push(`${c.r} ${c.g} ${c.b}`));
+  downloadBlob(new Blob([lines.join("\n")+"\n"], {type:"text/plain"}), exportName("pal"));
+  toast(".pal baixado ✓");
+});
+$("#btnPng").addEventListener("click", ()=>{
+  const n=currentPalette.length, W=64, H=64;
+  const c=document.createElement("canvas"); c.width=W*n; c.height=H;
+  const x=c.getContext("2d");
+  currentPalette.forEach((col,i)=>{ x.fillStyle=col.hex; x.fillRect(i*W, 0, W, H); });
+  c.toBlob(b=>{ downloadBlob(b, exportName("png")); toast("Tira PNG baixada ✓"); }, "image/png");
+});
+$("#btnCopyAll").addEventListener("click", ()=>{
+  copyText(currentPalette.map(c=>c.hex).join(", "), "Paleta toda copiada ✓");
+});
+
+/* ============================== Início ============================== */
+(function init(){
+  drawMascot();
+  const saved=parseInt(localStorage.getItem("paletteforge_count")||"12", 10);
+  if(saved>=4 && saved<=32){ $("#count").value=saved; $("#countVal").textContent=saved; }
+  loadExample();
+})();
+</script>
+</body>
+</html>
